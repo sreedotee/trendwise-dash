@@ -1,181 +1,118 @@
-import { useState } from "react";
-import { Search, Building2, TrendingUp, Users } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Search, MessageSquare, Heart, Eye } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Input } from "@/components/ui/input";
-import { Sparkline } from "@/components/dashboard/Sparkline";
+import { posts, formatNum } from "@/lib/analytics";
 
-interface Company {
-  id: string;
-  name: string;
-  industry: string;
-  employees: string;
-  posts: string;
-  engagement: string;
-  topTopics: string[];
-  activityData: number[];
-  trend: "up" | "down" | "neutral";
-}
-
-const companiesData: Company[] = [
-  {
-    id: "1",
-    name: "Microsoft",
-    industry: "Technology",
-    employees: "221K",
-    posts: "2.4K",
-    engagement: "5.2%",
-    topTopics: ["AI", "Cloud", "Productivity"],
-    activityData: [12, 18, 22, 28, 35, 42, 48],
-    trend: "up",
-  },
-  {
-    id: "2",
-    name: "Google",
-    industry: "Technology",
-    employees: "190K",
-    posts: "1.9K",
-    engagement: "4.8%",
-    topTopics: ["AI", "Search", "Innovation"],
-    activityData: [20, 22, 25, 28, 30, 32, 34],
-    trend: "up",
-  },
-  {
-    id: "3",
-    name: "McKinsey & Company",
-    industry: "Consulting",
-    employees: "45K",
-    posts: "1.2K",
-    engagement: "6.1%",
-    topTopics: ["Strategy", "Leadership", "Digital"],
-    activityData: [15, 18, 20, 22, 24, 26, 28],
-    trend: "up",
-  },
-  {
-    id: "4",
-    name: "Salesforce",
-    industry: "Technology",
-    employees: "73K",
-    posts: "980",
-    engagement: "4.5%",
-    topTopics: ["CRM", "AI", "Customer Success"],
-    activityData: [25, 24, 23, 22, 21, 20, 19],
-    trend: "down",
-  },
-  {
-    id: "5",
-    name: "Deloitte",
-    industry: "Professional Services",
-    employees: "415K",
-    posts: "1.5K",
-    engagement: "3.9%",
-    topTopics: ["Audit", "Consulting", "Tax"],
-    activityData: [18, 19, 20, 21, 22, 23, 24],
-    trend: "up",
-  },
-  {
-    id: "6",
-    name: "Amazon",
-    industry: "E-commerce",
-    employees: "1.5M",
-    posts: "1.8K",
-    engagement: "3.2%",
-    topTopics: ["Logistics", "AWS", "Innovation"],
-    activityData: [30, 32, 31, 33, 32, 34, 33],
-    trend: "neutral",
-  },
-];
-
+// "Companies" page repurposed as the full Post Explorer
 export default function Companies() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [sentimentFilter, setSentimentFilter] = useState("all");
 
-  const filteredCompanies = companiesData.filter((company) =>
-    company.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const filtered = useMemo(
+    () =>
+      posts
+        .filter((p) => {
+          const q = search.toLowerCase();
+          const matchSearch =
+            p.content.toLowerCase().includes(q) ||
+            p.author.toLowerCase().includes(q) ||
+            p.topics.some((t) => t.toLowerCase().includes(q));
+          const matchSentiment = sentimentFilter === "all" || p.sentiment === sentimentFilter;
+          return matchSearch && matchSentiment;
+        })
+        .slice(0, 60),
+    [search, sentimentFilter]
   );
+
+  const sentimentColor = {
+    positive: "text-status-rising bg-status-rising/10",
+    neutral: "text-muted-foreground bg-secondary",
+    negative: "text-status-declining bg-status-declining/10",
+  };
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Page Header */}
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Companies</h1>
+          <h1 className="text-2xl font-bold text-foreground">Post Explorer</h1>
           <p className="text-muted-foreground">
-            Analyze company posting behavior and engagement metrics
+            Browse all {posts.length.toLocaleString()} posts — search by content, author, or topic
           </p>
         </div>
 
-        {/* Search */}
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Search companies..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 bg-card"
-          />
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="relative flex-1 min-w-[220px] max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search posts, authors, topics..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9 bg-card"
+            />
+          </div>
+          {["all", "positive", "neutral", "negative"].map((s) => (
+            <button
+              key={s}
+              onClick={() => setSentimentFilter(s)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors capitalize ${
+                sentimentFilter === s
+                  ? "bg-accent text-accent-foreground border-accent"
+                  : "bg-card text-muted-foreground border-border hover:border-accent/50"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+          <span className="text-sm text-muted-foreground ml-auto">
+            {filtered.length} result{filtered.length !== 1 ? "s" : ""}
+          </span>
         </div>
 
-        {/* Company Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredCompanies.map((company, index) => (
+          {filtered.map((post, i) => (
             <div
-              key={company.id}
-              className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in"
-              style={{ animationDelay: `${index * 50}ms` }}
+              key={post.id}
+              className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow animate-fade-in flex flex-col gap-3"
+              style={{ animationDelay: `${(i % 12) * 40}ms` }}
             >
-              {/* Header */}
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center">
-                    <Building2 className="w-5 h-5 text-accent" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-foreground">{company.name}</h3>
-                    <p className="text-xs text-muted-foreground">{company.industry}</p>
-                  </div>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-foreground text-sm leading-tight">{post.author}</p>
+                  <p className="text-xs text-muted-foreground truncate">{post.headline || post.location || "—"}</p>
                 </div>
-                <Sparkline data={company.activityData} trend={company.trend} width={60} height={20} />
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 capitalize ${sentimentColor[post.sentiment]}`}>
+                  {post.sentiment}
+                </span>
               </div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-4 mb-4">
-                <div>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
-                    <Users className="w-3 h-3" />
-                    Employees
-                  </div>
-                  <p className="font-semibold text-foreground">{company.employees}</p>
-                </div>
-                <div>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
-                    <TrendingUp className="w-3 h-3" />
-                    Posts
-                  </div>
-                  <p className="font-semibold text-foreground">{company.posts}</p>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground mb-1">Engagement</div>
-                  <p className="font-semibold text-foreground">{company.engagement}</p>
-                </div>
-              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed line-clamp-4">{post.content}</p>
 
-              {/* Top Topics */}
-              <div>
-                <p className="text-xs text-muted-foreground mb-2">Top Topics</p>
+              {post.topics.length > 0 && (
                 <div className="flex flex-wrap gap-1">
-                  {company.topTopics.map((topic) => (
-                    <span
-                      key={topic}
-                      className="px-2 py-0.5 rounded-full bg-secondary text-xs font-medium text-foreground"
-                    >
-                      {topic}
+                  {post.topics.slice(0, 4).map((t) => (
+                    <span key={t} className="px-1.5 py-0.5 rounded bg-secondary text-xs text-muted-foreground">
+                      #{t}
                     </span>
                   ))}
                 </div>
+              )}
+
+              <div className="flex items-center gap-4 pt-1 border-t border-border text-xs text-muted-foreground">
+                <span className="flex items-center gap-1"><Heart className="w-3 h-3" />{formatNum(post.reactions)}</span>
+                <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" />{formatNum(post.comments)}</span>
+                <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{formatNum(post.views)}</span>
+                <span className="ml-auto">{post.month}</span>
               </div>
             </div>
           ))}
         </div>
+
+        {posts.length > 60 && (
+          <p className="text-center text-sm text-muted-foreground">
+            Showing top 60 of {posts.length} posts. Use search to narrow down.
+          </p>
+        )}
       </div>
     </DashboardLayout>
   );

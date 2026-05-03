@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Large dataset files — download from Kaggle, run process_data.py locally
+*.csv
+*.zip
+*.pkl
+*.png
+analysis_engine/posts_processed.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

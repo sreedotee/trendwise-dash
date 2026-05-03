@@ -1,166 +1,173 @@
 import { useState, useMemo } from "react";
-import { Search, Filter, ChevronDown, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
+import { Search } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-
-interface Keyword {
-  id: string;
-  keyword: string;
-  mentions: string;
-  engagement: string;
-  trend: "up" | "down" | "neutral";
-  change: number;
-  industry: string;
-  companySize: string;
-}
-
-const keywordsData: Keyword[] = [
-  { id: "1", keyword: "artificial intelligence", mentions: "245.3K", engagement: "4.2%", trend: "up", change: 34, industry: "Technology", companySize: "1000+ employees" },
-  { id: "2", keyword: "machine learning", mentions: "189.7K", engagement: "3.8%", trend: "up", change: 22, industry: "Technology", companySize: "1000+ employees" },
-  { id: "3", keyword: "remote work", mentions: "156.2K", engagement: "5.1%", trend: "up", change: 18, industry: "General", companySize: "51-200 employees" },
-  { id: "4", keyword: "leadership", mentions: "142.8K", engagement: "3.5%", trend: "neutral", change: 2, industry: "Management", companySize: "201-1000 employees" },
-  { id: "5", keyword: "hiring", mentions: "134.5K", engagement: "4.7%", trend: "up", change: 15, industry: "HR", companySize: "51-200 employees" },
-  { id: "6", keyword: "sustainability", mentions: "98.4K", engagement: "3.2%", trend: "up", change: 28, industry: "ESG", companySize: "1000+ employees" },
-  { id: "7", keyword: "layoffs", mentions: "87.2K", engagement: "6.8%", trend: "down", change: -12, industry: "General", companySize: "1000+ employees" },
-  { id: "8", keyword: "productivity", mentions: "76.9K", engagement: "3.9%", trend: "up", change: 8, industry: "Workplace", companySize: "1-50 employees" },
-  { id: "9", keyword: "innovation", mentions: "72.3K", engagement: "2.8%", trend: "down", change: -5, industry: "General", companySize: "201-1000 employees" },
-  { id: "10", keyword: "career growth", mentions: "68.7K", engagement: "4.4%", trend: "up", change: 11, industry: "Career", companySize: "1-50 employees" },
-];
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+} from "recharts";
+import { topKeywords, formatNum } from "@/lib/analytics";
 
 export default function Keywords() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [industryFilter, setIndustryFilter] = useState("All Industries");
-  const [sizeFilter, setSizeFilter] = useState("All Sizes");
+  const [search, setSearch] = useState("");
 
-  const filteredKeywords = useMemo(() => {
-    return keywordsData.filter((kw) => {
-      const matchesSearch = kw.keyword.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesIndustry = industryFilter === "All Industries" || kw.industry === industryFilter || (industryFilter === "Finance" || industryFilter === "Healthcare" || industryFilter === "Marketing" ? false : false); // Handle mock mismatch gracefully or extend data
-      const matchesSize = sizeFilter === "All Sizes" || kw.companySize === sizeFilter;
-      return matchesSearch && matchesIndustry && matchesSize;
-    });
-  }, [searchQuery, industryFilter, sizeFilter]);
+  const filtered = useMemo(
+    () => topKeywords.filter((k) => k.word.toLowerCase().includes(search.toLowerCase())),
+    [search]
+  );
+
+  const chartData = topKeywords.slice(0, 20).map((k) => ({
+    word: k.word.length > 12 ? k.word.slice(0, 12) + "…" : k.word,
+    count: k.count,
+    avg_reactions: k.avg_reactions,
+  }));
+
+  const maxCount = topKeywords[0]?.count || 1;
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Page Header */}
         <div>
           <h1 className="text-2xl font-bold text-foreground">Keywords</h1>
           <p className="text-muted-foreground">
-            Track keyword performance and mention frequency across LinkedIn
+            Top {topKeywords.length} keywords extracted from post content via NLP
           </p>
         </div>
 
-        {/* Filters */}
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search keywords..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-card"
-            />
+        {/* Top 20 chart */}
+        <div className="chart-container">
+          <h3 className="section-header mb-1">Top 20 Keywords by Post Frequency</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Most common meaningful terms across all LinkedIn posts
+          </p>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ bottom: 30 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis
+                  dataKey="word"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+                  angle={-40}
+                  textAnchor="end"
+                  interval={0}
+                />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+                  formatter={(v: number, name: string) => [v, name === "count" ? "Posts" : "Avg Reactions"]}
+                />
+                <Bar dataKey="count" fill="hsl(var(--chart-primary))" radius={[4, 4, 0, 0]} name="count" />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2">
-                <Filter className="w-4 h-4" />
-                {industryFilter}
-                <ChevronDown className="w-3 h-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setIndustryFilter("All Industries")}>All Industries</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIndustryFilter("Technology")}>Technology</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIndustryFilter("Finance")}>Finance</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIndustryFilter("Healthcare")}>Healthcare</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIndustryFilter("Marketing")}>Marketing</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setIndustryFilter("HR")}>HR</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="gap-2">
-                {sizeFilter === "All Sizes" ? "Company Size" : sizeFilter}
-                <ChevronDown className="w-3 h-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onClick={() => setSizeFilter("All Sizes")}>All Sizes</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSizeFilter("1-50 employees")}>1-50 employees</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSizeFilter("51-200 employees")}>51-200 employees</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSizeFilter("201-1000 employees")}>201-1000 employees</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSizeFilter("1000+ employees")}>1000+ employees</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
 
-        {/* Data Table */}
+        {/* Avg reactions chart */}
+        <div className="chart-container">
+          <h3 className="section-header mb-1">Top 20 Keywords by Avg Reactions</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Which keywords drive the most engagement
+          </p>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={[...topKeywords].sort((a, b) => b.avg_reactions - a.avg_reactions).slice(0, 20).map(k => ({
+                  word: k.word.length > 12 ? k.word.slice(0, 12) + "…" : k.word,
+                  avg_reactions: k.avg_reactions,
+                }))}
+                margin={{ bottom: 30 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis
+                  dataKey="word"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }}
+                  angle={-40}
+                  textAnchor="end"
+                  interval={0}
+                />
+                <YAxis axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+                  formatter={(v: number) => [v, "Avg Reactions"]}
+                />
+                <Bar dataKey="avg_reactions" fill="hsl(var(--chart-accent))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Keyword cloud */}
+        <div className="bg-card rounded-lg border border-border p-5">
+          <h3 className="font-medium text-foreground mb-1">Keyword Cloud</h3>
+          <p className="text-xs text-muted-foreground mb-4">
+            Font size proportional to frequency — color indicates avg engagement
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {topKeywords.slice(0, 60).map((k) => {
+              const size = Math.max(10, Math.min(20, 10 + Math.round((k.count / maxCount) * 10)));
+              const hue = Math.min(260, Math.round((k.avg_reactions / (topKeywords[0]?.avg_reactions || 1)) * 260));
+              return (
+                <span
+                  key={k.word}
+                  className="px-2 py-0.5 rounded-md bg-secondary text-foreground font-medium cursor-default"
+                  style={{ fontSize: `${size}px`, opacity: 0.6 + (k.count / maxCount) * 0.4, color: `hsl(${hue}, 70%, 60%)` }}
+                  title={`${k.count} posts · ${k.avg_reactions} avg reactions`}
+                >
+                  {k.word}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search keywords..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 bg-card"
+          />
+        </div>
+
         <div className="bg-card rounded-lg border border-border overflow-hidden">
           <table className="data-table">
             <thead>
               <tr>
+                <th>#</th>
                 <th>Keyword</th>
-                <th>Mentions</th>
-                <th>Avg Engagement</th>
-                <th>Industry</th>
-                <th>Trend Direction</th>
+                <th>Post Count</th>
+                <th>Avg Reactions</th>
+                <th>Frequency</th>
               </tr>
             </thead>
             <tbody>
-              {filteredKeywords.map((kw, index) => (
-                <tr
-                  key={kw.id}
-                  className="animate-fade-in"
-                  style={{ animationDelay: `${index * 30}ms` }}
-                >
-                  <td className="font-medium text-foreground">{kw.keyword}</td>
-                  <td className="text-muted-foreground">{kw.mentions}</td>
-                  <td className="text-muted-foreground">{kw.engagement}</td>
+              {filtered.map((k, i) => (
+                <tr key={k.word} className="animate-fade-in" style={{ animationDelay: `${(i % 20) * 25}ms` }}>
+                  <td className="text-muted-foreground text-sm">{i + 1}</td>
+                  <td className="font-medium text-foreground">{k.word}</td>
                   <td>
-                    <span className="px-2 py-1 rounded-md bg-secondary text-xs font-medium text-foreground">
-                      {kw.industry}
-                    </span>
-                  </td>
-                  <td>
-                    <div
-                      className={`flex items-center gap-1 text-sm font-medium ${
-                        kw.trend === "up"
-                          ? "text-status-rising"
-                          : kw.trend === "down"
-                          ? "text-status-declining"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {kw.trend === "up" ? (
-                        <ArrowUpRight className="w-4 h-4" />
-                      ) : kw.trend === "down" ? (
-                        <ArrowDownRight className="w-4 h-4" />
-                      ) : (
-                        <Minus className="w-4 h-4" />
-                      )}
-                      {kw.change > 0 && "+"}
-                      {kw.change}%
+                    <div className="flex items-center gap-2">
+                      <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+                        <div className="h-full bg-accent rounded-full" style={{ width: `${Math.round((k.count / maxCount) * 100)}%` }} />
+                      </div>
+                      <span className="text-sm font-medium text-foreground">{k.count}</span>
                     </div>
+                  </td>
+                  <td className="text-muted-foreground">{formatNum(k.avg_reactions)}</td>
+                  <td>
+                    <span className="px-2 py-0.5 rounded-full bg-secondary text-xs text-muted-foreground">
+                      {((k.count / maxCount) * 100).toFixed(1)}%
+                    </span>
                   </td>
                 </tr>
               ))}
-              {filteredKeywords.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="text-center py-8 text-muted-foreground">
-                    No keywords found matching your filters.
-                  </td>
-                </tr>
+              {filtered.length === 0 && (
+                <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No keywords match.</td></tr>
               )}
             </tbody>
           </table>

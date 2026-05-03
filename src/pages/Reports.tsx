@@ -1,196 +1,182 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { FileText, Download, Calendar, Clock, ArrowRight } from "lucide-react";
+import { FileText, Download, ArrowRight, Heart, Hash, Users, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
+import { posts, topicTrends, creatorStats, topKeywords, summary, downloadCsv } from "@/lib/analytics";
 
-interface Report {
-  id: string;
-  title: string;
-  description: string;
-  type: "weekly" | "monthly" | "custom";
-  generatedAt: string;
-  pages: number;
+function exportPosts() {
+  downloadCsv("linkedin_posts_sentiment.csv", posts.map((p) => ({
+    id: p.id,
+    author: p.author,
+    headline: p.headline,
+    location: p.location,
+    followers: p.followers,
+    content: p.content.slice(0, 300),
+    reactions: p.reactions,
+    comments: p.comments,
+    views: p.views,
+    sentiment: p.sentiment,
+    sentiment_score: p.sentiment_score,
+    topics: p.topics.join(";"),
+    month: p.month,
+  })));
 }
 
-const reportsData: Report[] = [
+function exportTopics() {
+  downloadCsv("topic_trends.csv", topicTrends.map((t) => ({
+    topic: t.topic,
+    status: t.status,
+    total_posts: t.total_posts,
+    total_reactions: t.total_reactions,
+    avg_reactions: t.total_posts > 0 ? Math.round(t.total_reactions / t.total_posts) : 0,
+  })));
+}
+
+function exportCreators() {
+  downloadCsv("creator_stats.csv", creatorStats.map((c) => ({
+    author: c.author,
+    headline: c.headline,
+    location: c.location,
+    followers: c.followers,
+    post_count: c.post_count,
+    total_reactions: c.total_reactions,
+    total_comments: c.total_comments,
+    total_views: c.total_views,
+    avg_engagement: c.avg_engagement,
+    top_topics: (c.top_topics || []).join(";"),
+  })));
+}
+
+function exportKeywords() {
+  downloadCsv("keywords.csv", topKeywords.map((k) => ({
+    keyword: k.word,
+    post_count: k.count,
+    avg_reactions: k.avg_reactions,
+  })));
+}
+
+const reports = [
   {
     id: "1",
-    title: "Weekly Trend Summary",
-    description: "Overview of top trending topics, rising keywords, and creator activity for the past 7 days",
-    type: "weekly",
-    generatedAt: "Dec 18, 2024",
-    pages: 12,
+    title: "Posts & Sentiment Dataset",
+    description: `All ${summary.total_posts} posts with VADER sentiment scores, topics, and engagement metrics`,
+    type: "posts" as const,
+    rows: summary.total_posts,
+    onDownload: exportPosts,
   },
   {
     id: "2",
-    title: "Monthly Industry Analysis",
-    description: "Deep dive into industry-specific trends, sentiment shifts, and competitive landscape",
-    type: "monthly",
-    generatedAt: "Dec 1, 2024",
-    pages: 28,
+    title: "Topic Trend Analysis",
+    description: `${topicTrends.length} topics with trend status (rising/peaking/declining/stable), post counts, and reaction totals`,
+    type: "topics" as const,
+    rows: topicTrends.length,
+    onDownload: exportTopics,
   },
   {
     id: "3",
-    title: "Q4 Executive Summary",
-    description: "Quarterly report covering major trends, key insights, and strategic recommendations",
-    type: "custom",
-    generatedAt: "Nov 15, 2024",
-    pages: 45,
+    title: "Creator Engagement Stats",
+    description: `${creatorStats.length} authors ranked by total reactions — includes post count, avg engagement, and top topics`,
+    type: "creators" as const,
+    rows: creatorStats.length,
+    onDownload: exportCreators,
   },
   {
     id: "4",
-    title: "Creator Performance Report",
-    description: "Analysis of top performing creators, content strategies, and engagement benchmarks",
-    type: "weekly",
-    generatedAt: "Dec 11, 2024",
-    pages: 15,
-  },
-  {
-    id: "5",
-    title: "Sentiment Analysis Deep Dive",
-    description: "Comprehensive sentiment analysis across industries with trend forecasting",
-    type: "monthly",
-    generatedAt: "Nov 30, 2024",
-    pages: 22,
+    title: "Keyword Frequency",
+    description: `${topKeywords.length} keywords extracted via NLP with post frequency and average reactions`,
+    type: "keywords" as const,
+    rows: topKeywords.length,
+    onDownload: exportKeywords,
   },
 ];
 
-const reportTypes = {
-  weekly: { label: "Weekly", color: "bg-accent/10 text-accent" },
-  monthly: { label: "Monthly", color: "bg-chart-secondary/10 text-chart-secondary" },
-  custom: { label: "Custom", color: "bg-chart-accent/10 text-chart-accent" },
+const reportMeta = {
+  posts:    { label: "Posts",    color: "bg-accent/10 text-accent",                   icon: MessageSquare },
+  topics:   { label: "Topics",   color: "bg-chart-secondary/10 text-chart-secondary", icon: Hash },
+  creators: { label: "Creators", color: "bg-status-rising/10 text-status-rising",     icon: Users },
+  keywords: { label: "Keywords", color: "bg-chart-accent/10 text-chart-accent",       icon: Heart },
 };
 
 export default function Reports() {
-  const { toast } = useToast();
-
-  const handleGenerate = (type: string) => {
-    toast({
-      title: "Generating Report",
-      description: `Your ${type} report is being generated. This may take a few moments.`,
-    });
-  };
-
-  const handleDownload = (title: string) => {
-    toast({
-      title: "Download Started",
-      description: `Downloading "${title}"...`,
-    });
-  };
-
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Page Header */}
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-2xl font-bold text-foreground">Reports</h1>
             <p className="text-muted-foreground">
-              Access generated reports and export analytics data
+              Download CSV exports of each analysis — derived from the LinkedIn posts dataset
             </p>
           </div>
-          <Button className="gap-2 bg-primary hover:bg-primary/90" onClick={() => handleGenerate("new")}>
+          <Button className="gap-2 bg-primary hover:bg-primary/90" onClick={exportPosts}>
             <FileText className="w-4 h-4" />
-            Generate Report
+            Export Posts CSV
           </Button>
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div 
-            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in"
-            onClick={() => handleGenerate("Weekly Summary")}
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-accent/10">
-                <Calendar className="w-5 h-5 text-accent" />
+        {/* Quick exports */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {reports.map((r, i) => {
+            const meta = reportMeta[r.type];
+            const Icon = meta.icon;
+            return (
+              <div
+                key={i}
+                className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in"
+                style={{ animationDelay: `${i * 50}ms` }}
+                onClick={r.onDownload}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={`p-2 rounded-lg ${meta.color.split(" ").find(c => c.startsWith("bg-"))}`}>
+                    <Icon className={`w-5 h-5 ${meta.color.split(" ").find(c => c.startsWith("text-"))}`} />
+                  </div>
+                  <h3 className="font-medium text-foreground text-sm">{meta.label} CSV</h3>
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">{r.rows} rows</p>
+                <div className="flex items-center text-sm text-accent font-medium">
+                  Download <ArrowRight className="w-4 h-4 ml-1" />
+                </div>
               </div>
-              <h3 className="font-medium text-foreground">Weekly Summary</h3>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">
-              Auto-generated every Monday with key insights from the past week
-            </p>
-            <div className="flex items-center text-sm text-accent font-medium">
-              Generate now
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </div>
-          </div>
-          <div 
-            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" 
-            style={{ animationDelay: "50ms" }}
-            onClick={() => handleGenerate("Monthly Analysis")}
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-chart-secondary/10">
-                <Clock className="w-5 h-5 text-chart-secondary" />
-              </div>
-              <h3 className="font-medium text-foreground">Monthly Analysis</h3>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">
-              Comprehensive monthly report with trends and predictions
-            </p>
-            <div className="flex items-center text-sm text-chart-secondary font-medium">
-              Generate now
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </div>
-          </div>
-          <div 
-            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" 
-            style={{ animationDelay: "100ms" }}
-            onClick={() => handleGenerate("Custom")}
-          >
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-chart-accent/10">
-                <FileText className="w-5 h-5 text-chart-accent" />
-              </div>
-              <h3 className="font-medium text-foreground">Custom Report</h3>
-            </div>
-            <p className="text-sm text-muted-foreground mb-4">
-              Build a custom report with selected metrics and date range
-            </p>
-            <div className="flex items-center text-sm text-chart-accent font-medium">
-              Create custom
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </div>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Reports List */}
+        {/* Full list */}
         <div className="bg-card rounded-lg border border-border">
           <div className="p-5 border-b border-border">
-            <h2 className="section-header mb-0">Recent Reports</h2>
+            <h2 className="section-header mb-0">All Reports</h2>
           </div>
           <div className="divide-y divide-border">
-            {reportsData.map((report, index) => (
-              <div
-                key={report.id}
-                className="p-5 flex items-center justify-between hover:bg-secondary/30 transition-colors animate-fade-in"
-                style={{ animationDelay: `${index * 30}ms` }}
-              >
-                <div className="flex items-start gap-4">
-                  <div className="p-2 rounded-lg bg-secondary">
-                    <FileText className="w-5 h-5 text-muted-foreground" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-medium text-foreground">{report.title}</h3>
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${reportTypes[report.type].color}`}>
-                        {reportTypes[report.type].label}
-                      </span>
+            {reports.map((report, index) => {
+              const meta = reportMeta[report.type];
+              const Icon = meta.icon;
+              return (
+                <div
+                  key={report.id}
+                  className="p-5 flex items-center justify-between hover:bg-secondary/30 transition-colors animate-fade-in"
+                  style={{ animationDelay: `${index * 30}ms` }}
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="p-2 rounded-lg bg-secondary">
+                      <Icon className="w-5 h-5 text-muted-foreground" />
                     </div>
-                    <p className="text-sm text-muted-foreground mb-2">{report.description}</p>
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <span>Generated: {report.generatedAt}</span>
-                      <span>{report.pages} pages</span>
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-medium text-foreground">{report.title}</h3>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${meta.color}`}>
+                          {meta.label}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{report.description}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{report.rows} rows</p>
                     </div>
                   </div>
+                  <Button variant="outline" size="sm" className="gap-2 flex-shrink-0" onClick={report.onDownload}>
+                    <Download className="w-4 h-4" />
+                    Download CSV
+                  </Button>
                 </div>
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => handleDownload(report.title)}>
-                  <Download className="w-4 h-4" />
-                  Download
-                </Button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

@@ -1,168 +1,136 @@
+import { useMemo } from "react";
+import { ThumbsUp, ThumbsDown, Minus } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { ThumbsUp, ThumbsDown, Minus, TrendingUp, MessageSquare } from "lucide-react";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
+  PieChart, Pie, Cell, ResponsiveContainer, Tooltip,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  LineChart, Line, Legend,
 } from "recharts";
+import { summary, sentimentByTopic, getSentimentOverTime } from "@/lib/analytics";
 
-const sentimentData = [
-  { name: "Positive", value: 58, color: "hsl(var(--status-rising))" },
-  { name: "Neutral", value: 28, color: "hsl(var(--muted-foreground))" },
-  { name: "Negative", value: 14, color: "hsl(var(--status-declining))" },
-];
-
-const topicSentiment = [
-  { topic: "AI & Automation", positive: 72, neutral: 20, negative: 8 },
-  { topic: "Remote Work", positive: 65, neutral: 25, negative: 10 },
-  { topic: "Layoffs", positive: 12, neutral: 28, negative: 60 },
-  { topic: "Career Growth", positive: 78, neutral: 18, negative: 4 },
-  { topic: "Leadership", positive: 55, neutral: 35, negative: 10 },
-  { topic: "Sustainability", positive: 68, neutral: 25, negative: 7 },
-];
-
-const sentimentTrend = [
-  { date: "Week 1", positive: 55, neutral: 30, negative: 15 },
-  { date: "Week 2", positive: 58, neutral: 28, negative: 14 },
-  { date: "Week 3", positive: 54, neutral: 32, negative: 14 },
-  { date: "Week 4", positive: 60, neutral: 27, negative: 13 },
-  { date: "Week 5", positive: 62, neutral: 26, negative: 12 },
-  { date: "Week 6", positive: 58, neutral: 28, negative: 14 },
-];
+const COLORS = {
+  positive: "hsl(var(--status-rising))",
+  neutral:  "hsl(var(--muted-foreground))",
+  negative: "hsl(var(--status-declining))",
+};
 
 export default function Sentiment() {
+  const sentimentOverTime = useMemo(() => getSentimentOverTime(), []);
+
+  const { positive, neutral, negative } = summary.sentiment_distribution;
+  const total = positive + neutral + negative || 1;
+
+  const pieData = [
+    { name: "Positive", value: positive, color: COLORS.positive },
+    { name: "Neutral",  value: neutral,  color: COLORS.neutral },
+    { name: "Negative", value: negative, color: COLORS.negative },
+  ];
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Page Header */}
         <div>
           <h1 className="text-2xl font-bold text-foreground">Sentiment Analysis</h1>
           <p className="text-muted-foreground">
-            Track sentiment trends across LinkedIn conversations
+            VADER sentiment classification applied to {total.toLocaleString()} LinkedIn posts
           </p>
         </div>
 
-        {/* Sentiment Overview Cards */}
+        {/* KPI cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="kpi-card animate-fade-in">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-status-rising/10">
-                <ThumbsUp className="w-5 h-5 text-status-rising" />
+          {[
+            { label: "Positive", value: positive, icon: <ThumbsUp className="w-5 h-5 text-status-rising" />, bg: "bg-status-rising/10", textColor: "text-status-rising" },
+            { label: "Neutral",  value: neutral,  icon: <Minus className="w-5 h-5 text-muted-foreground" />, bg: "bg-secondary",          textColor: "text-foreground" },
+            { label: "Negative", value: negative, icon: <ThumbsDown className="w-5 h-5 text-status-declining" />, bg: "bg-status-declining/10", textColor: "text-status-declining" },
+          ].map((s) => (
+            <div key={s.label} className="kpi-card">
+              <div className="flex items-center gap-3 mb-3">
+                <div className={`p-2 rounded-lg ${s.bg}`}>{s.icon}</div>
+                <span className="text-sm text-muted-foreground">{s.label}</span>
               </div>
-              <span className="text-sm text-muted-foreground">Positive</span>
+              <p className={`text-3xl font-bold ${s.textColor}`}>
+                {Math.round((s.value / total) * 100)}%
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">{s.value.toLocaleString()} posts</p>
             </div>
-            <p className="text-3xl font-bold text-status-rising">58%</p>
-            <p className="text-sm text-muted-foreground mt-1">+3% vs last period</p>
-          </div>
-          <div className="kpi-card animate-fade-in" style={{ animationDelay: "50ms" }}>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-secondary">
-                <Minus className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <span className="text-sm text-muted-foreground">Neutral</span>
-            </div>
-            <p className="text-3xl font-bold text-foreground">28%</p>
-            <p className="text-sm text-muted-foreground mt-1">-2% vs last period</p>
-          </div>
-          <div className="kpi-card animate-fade-in" style={{ animationDelay: "100ms" }}>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="p-2 rounded-lg bg-status-declining/10">
-                <ThumbsDown className="w-5 h-5 text-status-declining" />
-              </div>
-              <span className="text-sm text-muted-foreground">Negative</span>
-            </div>
-            <p className="text-3xl font-bold text-status-declining">14%</p>
-            <p className="text-sm text-muted-foreground mt-1">-1% vs last period</p>
-          </div>
+          ))}
         </div>
 
-        {/* Charts Grid */}
+        {/* Pie + sentiment over time */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Sentiment Distribution */}
           <div className="chart-container">
-            <h3 className="section-header mb-4">Overall Sentiment Distribution</h3>
-            <div className="h-64">
+            <h3 className="section-header mb-4">Overall Distribution</h3>
+            <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
-                    data={sentimentData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={2}
-                    dataKey="value"
-                  >
-                    {sentimentData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
-                    ))}
+                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={95} paddingAngle={2} dataKey="value">
+                    {pieData.map((e, i) => <Cell key={i} fill={e.color} />)}
                   </Pie>
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "8px",
-                    }}
+                    contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+                    formatter={(v: number) => [`${v} posts (${Math.round((v / total) * 100)}%)`]}
                   />
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex justify-center gap-6 mt-4">
-              {sentimentData.map((item) => (
+            <div className="flex justify-center gap-6 mt-2">
+              {pieData.map((item) => (
                 <div key={item.name} className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                  <span className="text-sm text-muted-foreground">
-                    {item.name} ({item.value}%)
-                  </span>
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="text-sm text-muted-foreground">{item.name} ({Math.round((item.value / total) * 100)}%)</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Sentiment by Topic */}
           <div className="chart-container">
-            <h3 className="section-header mb-4">Sentiment by Topic</h3>
-            <div className="h-72">
+            <h3 className="section-header mb-4">Sentiment Over Time</h3>
+            <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topicSentiment} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
-                  <XAxis
-                    type="number"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="topic"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
-                    width={120}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "8px",
-                    }}
-                  />
-                  <Bar dataKey="positive" stackId="a" fill="hsl(var(--status-rising))" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="neutral" stackId="a" fill="hsl(var(--chart-tertiary))" radius={[0, 0, 0, 0]} />
-                  <Bar dataKey="negative" stackId="a" fill="hsl(var(--status-declining))" radius={[0, 4, 4, 0]} />
-                </BarChart>
+                <LineChart data={sentimentOverTime}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 10 }} angle={-30} textAnchor="end" height={40} />
+                  <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }} />
+                  <Legend />
+                  <Line type="monotone" dataKey="positive" stroke={COLORS.positive} strokeWidth={2} dot={false} name="Positive" />
+                  <Line type="monotone" dataKey="neutral"  stroke={COLORS.neutral}  strokeWidth={2} dot={false} name="Neutral" />
+                  <Line type="monotone" dataKey="negative" stroke={COLORS.negative} strokeWidth={2} dot={false} name="Negative" />
+                </LineChart>
               </ResponsiveContainer>
             </div>
+          </div>
+        </div>
+
+        {/* Sentiment by topic */}
+        <div className="chart-container">
+          <h3 className="section-header mb-1">Sentiment by Topic</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            Positive / neutral / negative breakdown for top hashtag topics
+          </p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={sentimentByTopic.slice(0, 12)} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
+                <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
+                <YAxis
+                  type="category"
+                  dataKey="topic"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+                  width={110}
+                  tickFormatter={(v) => `#${v}`}
+                />
+                <Tooltip
+                  contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+                  formatter={(v: number) => [`${v} posts`]}
+                />
+                <Bar dataKey="positive" stackId="a" fill={COLORS.positive} name="Positive" />
+                <Bar dataKey="neutral"  stackId="a" fill={COLORS.neutral}  name="Neutral" />
+                <Bar dataKey="negative" stackId="a" fill={COLORS.negative} name="Negative" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>
