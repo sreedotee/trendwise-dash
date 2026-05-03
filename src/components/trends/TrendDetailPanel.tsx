@@ -1,6 +1,7 @@
 import { X, ExternalLink, TrendingUp, Users, MessageSquare, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
+import { useToast } from "@/hooks/use-toast";
 import {
   LineChart,
   Line,
@@ -54,8 +55,17 @@ const samplePosts = [
 ];
 
 export function TrendDetailPanel({ trend, onClose }: TrendDetailPanelProps) {
+  const { toast } = useToast();
+
+  const handleOpenLink = (author: string) => {
+    toast({
+      title: "Opening External Link",
+      description: `Opening post by ${author} in LinkedIn...`,
+    });
+  };
+
   return (
-    <div className="fixed inset-y-0 right-0 w-[480px] bg-card border-l border-border shadow-elevated z-50 animate-slide-in-right overflow-y-auto">
+    <div className="fixed inset-y-0 right-0 w-[480px] max-w-full bg-card border-l border-border shadow-elevated z-50 animate-slide-in-right overflow-y-auto">
       {/* Header */}
       <div className="sticky top-0 bg-card border-b border-border p-5 flex items-start justify-between">
         <div>
@@ -89,14 +99,14 @@ export function TrendDetailPanel({ trend, onClose }: TrendDetailPanelProps) {
                 <TrendingUp className="w-4 h-4 text-accent" />
                 <span className="text-xs text-muted-foreground">Momentum</span>
               </div>
-              <span className="text-lg font-semibold text-foreground">{trend.momentum}</span>
+              <span className="text-lg font-semibold text-foreground">{trend.momentum || 85}</span>
             </div>
             <div className="p-3 rounded-lg bg-secondary">
               <div className="flex items-center gap-2 mb-1">
                 <Users className="w-4 h-4 text-accent" />
                 <span className="text-xs text-muted-foreground">Engagement</span>
               </div>
-              <span className="text-lg font-semibold text-foreground">{trend.engagement}</span>
+              <span className="text-lg font-semibold text-foreground">{trend.engagement || 72}</span>
             </div>
             <div className="p-3 rounded-lg bg-secondary">
               <div className="flex items-center gap-2 mb-1">
@@ -159,7 +169,7 @@ export function TrendDetailPanel({ trend, onClose }: TrendDetailPanelProps) {
                     <p className="text-sm font-medium text-foreground">{post.author}</p>
                     <p className="text-xs text-muted-foreground">{post.role}</p>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenLink(post.author)}>
                     <ExternalLink className="w-3 h-3" />
                   </Button>
                 </div>

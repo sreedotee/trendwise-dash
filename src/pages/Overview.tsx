@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { FileText, Users, TrendingUp, Activity } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { KPICard } from "@/components/dashboard/KPICard";
 import { TrendActivityChart } from "@/components/dashboard/TrendActivityChart";
 import { RisingTopics } from "@/components/dashboard/RisingTopics";
+import { TrendDetailPanel } from "@/components/trends/TrendDetailPanel";
 
 const kpis = [
   {
@@ -36,6 +38,20 @@ const kpis = [
 ];
 
 export default function Overview() {
+  const [selectedTrend, setSelectedTrend] = useState<any>(null);
+
+  const handleSelectTopic = (topic: any) => {
+    setSelectedTrend({
+      id: topic.id,
+      name: topic.name,
+      category: topic.category,
+      momentum: Math.abs(topic.growth),
+      engagement: parseInt(topic.mentions),
+      status: topic.growth > 0 ? "rising" : topic.growth < 0 ? "declining" : "peaking",
+      description: `Trending heavily with ${topic.mentions} mentions and a ${topic.growth}% growth.`
+    });
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -63,10 +79,24 @@ export default function Overview() {
 
           {/* Rising Topics - Takes 1 column */}
           <div className="lg:col-span-1">
-            <RisingTopics />
+            <RisingTopics onSelectTopic={handleSelectTopic} />
           </div>
         </div>
       </div>
+
+      {/* Detail Panel */}
+      {selectedTrend && (
+        <>
+          <div
+            className="fixed inset-0 bg-foreground/20 z-40"
+            onClick={() => setSelectedTrend(null)}
+          />
+          <TrendDetailPanel
+            trend={selectedTrend}
+            onClose={() => setSelectedTrend(null)}
+          />
+        </>
+      )}
     </DashboardLayout>
   );
 }

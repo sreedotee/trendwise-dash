@@ -1,6 +1,7 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { FileText, Download, Calendar, Clock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 interface Report {
   id: string;
@@ -61,6 +62,22 @@ const reportTypes = {
 };
 
 export default function Reports() {
+  const { toast } = useToast();
+
+  const handleGenerate = (type: string) => {
+    toast({
+      title: "Generating Report",
+      description: `Your ${type} report is being generated. This may take a few moments.`,
+    });
+  };
+
+  const handleDownload = (title: string) => {
+    toast({
+      title: "Download Started",
+      description: `Downloading "${title}"...`,
+    });
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -72,7 +89,7 @@ export default function Reports() {
               Access generated reports and export analytics data
             </p>
           </div>
-          <Button className="gap-2 bg-primary hover:bg-primary/90">
+          <Button className="gap-2 bg-primary hover:bg-primary/90" onClick={() => handleGenerate("new")}>
             <FileText className="w-4 h-4" />
             Generate Report
           </Button>
@@ -80,7 +97,10 @@ export default function Reports() {
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in">
+          <div 
+            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in"
+            onClick={() => handleGenerate("Weekly Summary")}
+          >
             <div className="flex items-center gap-3 mb-3">
               <div className="p-2 rounded-lg bg-accent/10">
                 <Calendar className="w-5 h-5 text-accent" />
@@ -95,7 +115,11 @@ export default function Reports() {
               <ArrowRight className="w-4 h-4 ml-1" />
             </div>
           </div>
-          <div className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" style={{ animationDelay: "50ms" }}>
+          <div 
+            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" 
+            style={{ animationDelay: "50ms" }}
+            onClick={() => handleGenerate("Monthly Analysis")}
+          >
             <div className="flex items-center gap-3 mb-3">
               <div className="p-2 rounded-lg bg-chart-secondary/10">
                 <Clock className="w-5 h-5 text-chart-secondary" />
@@ -110,7 +134,11 @@ export default function Reports() {
               <ArrowRight className="w-4 h-4 ml-1" />
             </div>
           </div>
-          <div className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" style={{ animationDelay: "100ms" }}>
+          <div 
+            className="bg-card rounded-lg border border-border p-5 hover:shadow-md transition-shadow cursor-pointer animate-fade-in" 
+            style={{ animationDelay: "100ms" }}
+            onClick={() => handleGenerate("Custom")}
+          >
             <div className="flex items-center gap-3 mb-3">
               <div className="p-2 rounded-lg bg-chart-accent/10">
                 <FileText className="w-5 h-5 text-chart-accent" />
@@ -157,7 +185,7 @@ export default function Reports() {
                     </div>
                   </div>
                 </div>
-                <Button variant="outline" size="sm" className="gap-2">
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => handleDownload(report.title)}>
                   <Download className="w-4 h-4" />
                   Download
                 </Button>

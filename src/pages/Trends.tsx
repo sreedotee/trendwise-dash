@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Search, Filter, ChevronDown } from "lucide-react";
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search, Filter, ChevronDown, Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/dashboard/StatusBadge";
 import { TrendDetailPanel } from "@/components/trends/TrendDetailPanel";
@@ -19,37 +20,62 @@ interface Trend {
   momentum: number;
   engagement: number;
   status: "rising" | "peaking" | "declining";
+  description?: string;
 }
 
-const trendsData: Trend[] = [
-  { id: "1", name: "AI Agents", category: "Technology", momentum: 92, engagement: 87, status: "rising" },
-  { id: "2", name: "Remote Work 2.0", category: "Workplace", momentum: 78, engagement: 82, status: "rising" },
-  { id: "3", name: "Sustainability Metrics", category: "ESG", momentum: 85, engagement: 71, status: "peaking" },
-  { id: "4", name: "Skill-Based Hiring", category: "HR", momentum: 67, engagement: 65, status: "rising" },
-  { id: "5", name: "GenAI Productivity", category: "Technology", momentum: 89, engagement: 91, status: "peaking" },
-  { id: "6", name: "Leadership Burnout", category: "Management", momentum: 45, engagement: 58, status: "declining" },
-  { id: "7", name: "Async Communication", category: "Workplace", momentum: 72, engagement: 69, status: "rising" },
-  { id: "8", name: "DEI Initiatives", category: "HR", momentum: 38, engagement: 52, status: "declining" },
-  { id: "9", name: "Cloud Migration", category: "Technology", momentum: 61, engagement: 74, status: "peaking" },
-  { id: "10", name: "Employee Experience", category: "HR", momentum: 76, engagement: 68, status: "rising" },
-];
+const fetchGithubTrends = async (): Promise<Trend[]> => {
+  const date = new Date();
+  date.setMonth(date.getMonth() - 1);
+  const dateStr = date.toISOString().split('T')[0];
+  const res = await fetch(`https://api.github.com/search/repositories?q=created:>${dateStr}&sort=stars&order=desc&per_page=30`);
+  if (!res.ok) throw new Error('Failed to fetch from GitHub');
+  const data = await res.json();
+  
+  return data.items.map((repo: any, index: number) => ({
+    id: repo.id.toString(),
+    name: repo.name,
+    category: repo.language || "Mixed",
+    momentum: Math.min(100, Math.floor(repo.stargazers_count / 50) || 10),
+    engagement: Math.min(100, Math.floor(repo.forks_count / 5) || 5),
+    status: index < 5 ? "rising" : index < 15 ? "peaking" : "declining",
+    description: repo.description || "No description provided."
+  }));
+};
 
 export default function Trends() {
   const [selectedTrend, setSelectedTrend] = useState<Trend | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All Categories");
+  const [statusFilter, setStatusFilter] = useState("All Statuses");
 
-  const filteredTrends = trendsData.filter((trend) =>
-    trend.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const { data: trendsData = [], isLoading, isError } = useQuery({
+    queryKey: ['githubTrends'],
+    queryFn: fetchGithubTrends,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+  });
+
+  const categories = useMemo(() => {
+    const cats = new Set(trendsData.map(t => t.category));
+    return ["All Categories", ...Array.from(cats)].filter(Boolean);
+  }, [trendsData]);
+
+  const filteredTrends = useMemo(() => {
+    return trendsData.filter((trend) => {
+      const matchesSearch = trend.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = categoryFilter === "All Categories" || trend.category === categoryFilter;
+      const matchesStatus = statusFilter === "All Statuses" || trend.status === statusFilter.toLowerCase();
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [trendsData, searchQuery, categoryFilter, statusFilter]);
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
         {/* Page Header */}
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Trends</h1>
+          <h1 className="text-2xl font-bold text-foreground">Developer Trends (Live)</h1>
           <p className="text-muted-foreground">
-            Explore trending topics across LinkedIn's professional network
+            Explore trending repositories created in the last month on GitHub
           </p>
         </div>
 
@@ -69,31 +95,30 @@ export default function Trends() {
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="gap-2">
                 <Filter className="w-4 h-4" />
-                Category
+                {categoryFilter}
                 <ChevronDown className="w-3 h-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem>All Categories</DropdownMenuItem>
-              <DropdownMenuItem>Technology</DropdownMenuItem>
-              <DropdownMenuItem>Workplace</DropdownMenuItem>
-              <DropdownMenuItem>HR</DropdownMenuItem>
-              <DropdownMenuItem>ESG</DropdownMenuItem>
-              <DropdownMenuItem>Management</DropdownMenuItem>
+            <DropdownMenuContent className="max-h-64 overflow-y-auto">
+              {categories.map(cat => (
+                <DropdownMenuItem key={cat} onClick={() => setCategoryFilter(cat)}>
+                  {cat}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="gap-2">
-                Status
+                {statusFilter}
                 <ChevronDown className="w-3 h-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              <DropdownMenuItem>All Statuses</DropdownMenuItem>
-              <DropdownMenuItem>Rising</DropdownMenuItem>
-              <DropdownMenuItem>Peaking</DropdownMenuItem>
-              <DropdownMenuItem>Declining</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("All Statuses")}>All Statuses</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("Rising")}>Rising</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("Peaking")}>Peaking</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setStatusFilter("Declining")}>Declining</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -103,15 +128,28 @@ export default function Trends() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Trend Name</th>
-                <th>Category</th>
-                <th>Momentum Score</th>
-                <th>Engagement Score</th>
+                <th>Repository Name</th>
+                <th>Language</th>
+                <th>Star Momentum</th>
+                <th>Fork Engagement</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {filteredTrends.map((trend, index) => (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-accent mb-4" />
+                    <p className="text-muted-foreground">Fetching live data from GitHub...</p>
+                  </td>
+                </tr>
+              ) : isError ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-8 text-status-declining">
+                    Failed to fetch live trends. Please try again later.
+                  </td>
+                </tr>
+              ) : filteredTrends.map((trend, index) => (
                 <tr
                   key={trend.id}
                   onClick={() => setSelectedTrend(trend)}
@@ -151,6 +189,13 @@ export default function Trends() {
                   </td>
                 </tr>
               ))}
+              {!isLoading && !isError && filteredTrends.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="text-center py-8 text-muted-foreground">
+                    No trends found matching your filters.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

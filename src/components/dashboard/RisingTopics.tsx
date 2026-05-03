@@ -61,7 +61,11 @@ const topics: Topic[] = [
   },
 ];
 
-export function RisingTopics() {
+interface RisingTopicsProps {
+  onSelectTopic?: (topic: Topic) => void;
+}
+
+export function RisingTopics({ onSelectTopic }: RisingTopicsProps) {
   return (
     <div className="bg-card rounded-lg border border-border">
       <div className="p-5 border-b border-border">
@@ -76,6 +80,7 @@ export function RisingTopics() {
             key={topic.id}
             className="p-4 flex items-center gap-4 hover:bg-secondary/30 transition-colors cursor-pointer animate-fade-in"
             style={{ animationDelay: `${index * 50}ms` }}
+            onClick={() => onSelectTopic && onSelectTopic(topic)}
           >
             <div className="w-8 text-sm font-medium text-muted-foreground">
               #{index + 1}
