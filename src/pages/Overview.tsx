@@ -44,13 +44,6 @@ export default function Overview() {
       icon: <Heart className="w-5 h-5 text-accent" />,
     },
     {
-      title: "Total Views",
-      value: formatNum(summary.total_views),
-      change: 0,
-      changeLabel: "combined post views",
-      icon: <Eye className="w-5 h-5 text-accent" />,
-    },
-    {
       title: "Unique Creators",
       value: summary.unique_authors.toLocaleString(),
       change: 0,
@@ -81,7 +74,7 @@ export default function Overview() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {kpis.map((kpi, i) => <KPICard key={i} {...kpi} />)}
         </div>
 
