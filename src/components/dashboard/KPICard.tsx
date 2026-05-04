@@ -19,25 +19,17 @@ export function KPICard({ title, value, change, changeLabel, icon }: KPICardProp
         <div className="p-2 rounded-lg bg-secondary">
           {icon}
         </div>
-        <div
-          className={`flex items-center gap-1 text-xs font-medium ${
-            isPositive
-              ? "text-status-rising"
-              : isNeutral
-              ? "text-muted-foreground"
-              : "text-status-declining"
-          }`}
-        >
-          {isPositive ? (
-            <TrendingUp className="w-3 h-3" />
-          ) : isNeutral ? (
-            <Minus className="w-3 h-3" />
-          ) : (
-            <TrendingDown className="w-3 h-3" />
-          )}
-          {isPositive && "+"}
-          {change}%
-        </div>
+        {!isNeutral && (
+          <div
+            className={`flex items-center gap-1 text-xs font-medium ${
+              isPositive ? "text-status-rising" : "text-status-declining"
+            }`}
+          >
+            {isPositive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+            {isPositive && "+"}
+            {change}%
+          </div>
+        )}
       </div>
       <div className="space-y-1">
         <h3 className="text-2xl font-bold text-foreground">{value}</h3>
