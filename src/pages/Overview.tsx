@@ -44,13 +44,6 @@ export default function Overview() {
       icon: <Heart className="w-5 h-5 text-accent" />,
     },
     {
-      title: "Total Views",
-      value: formatNum(summary.total_views),
-      change: 0,
-      changeLabel: "combined post views",
-      icon: <Eye className="w-5 h-5 text-accent" />,
-    },
-    {
       title: "Unique Creators",
       value: summary.unique_authors.toLocaleString(),
       change: 0,
